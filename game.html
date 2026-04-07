@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LOLWO — Правда или Действие</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #0f0f18;
+    --card: rgba(255,255,255,0.04);
+    --card-border: rgba(255,140,30,0.18);
+    --gold: #e8a020;
+    --gold2: #f5c842;
+    --orange: #e05a10;
+    --red: #c0392b;
+    --text: #f0ece4;
+    --text2: #a09070;
+    --chat-me: rgba(224,90,16,0.28);
+    --chat-other: rgba(255,255,255,0.07);
+    --tab-active: linear-gradient(135deg, #e8a020, #e05a10);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:var(--bg); color:var(--text); font-family:'Montserrat',sans-serif; overflow:hidden; }
+
+  /* BG pattern */
+  body::before {
+    content:'';
+    position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 10%, rgba(224,90,16,0.13) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 80% 90%, rgba(192,57,43,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(232,160,32,0.05) 0%, transparent 70%);
+    pointer-events:none;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; transition:opacity .4s, transform .4s; }
+  .screen.hidden { opacity:0; pointer-events:none; transform:scale(0.97); }
+
+  /* ===== LOGIN ===== */
+  #loginScreen { gap:20px; }
+  .logo {
+    font-family:'Cormorant Garamond',serif;
+    font-size:52px; font-weight:300; letter-spacing:8px;
+    background:linear-gradient(135deg, #f5c842, #e8a020, #e05a10);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    text-align:center; line-height:1;
+  }
+  .logo-sub { font-size:11px; letter-spacing:4px; color:var(--text2); text-transform:uppercase; text-align:center; margin-top:4px; }
+  .divider { width:60px; height:1px; background:linear-gradient(90deg,transparent,var(--gold),transparent); }
+  .input-wrap { width:100%; max-width:340px; position:relative; }
+  .inp {
+    width:100%; padding:14px 18px; background:rgba(255,255,255,0.05);
+    border:1px solid rgba(232,160,32,0.25); border-radius:4px;
+    color:var(--text); font-family:'Montserrat',sans-serif; font-size:15px;
+    outline:none; transition:border-color .3s;
+  }
+  .inp:focus { border-color:var(--gold); }
+  .inp::placeholder { color:var(--text2); }
+  .room-row { display:flex; gap:10px; width:100%; max-width:340px; }
+  .btn {
+    padding:14px 24px; border:none; border-radius:4px; cursor:pointer;
+    font-family:'Montserrat',sans-serif; font-size:13px; font-weight:600;
+    letter-spacing:2px; text-transform:uppercase; transition:all .25s;
+  }
+  .btn-gold { background:linear-gradient(135deg,#e8a020,#e05a10); color:#fff; flex:1; }
+  .btn-gold:hover { filter:brightness(1.15); transform:translateY(-1px); }
+  .btn-outline { background:transparent; border:1px solid var(--gold); color:var(--gold); }
+  .btn-outline:hover { background:rgba(232,160,32,0.1); }
+  .or-text { color:var(--text2); font-size:12px; letter-spacing:1px; }
+  .error-msg { color:#e05a10; font-size:12px; text-align:center; min-height:16px; }
+
+  /* ===== WAITING ===== */
+  #waitScreen { gap:16px; text-align:center; }
+  .room-code-box {
+    background:rgba(232,160,32,0.08); border:1px solid rgba(232,160,32,0.3);
+    border-radius:8px; padding:20px 32px;
+  }
+  .room-code-label { font-size:11px; letter-spacing:3px; color:var(--text2); text-transform:uppercase; margin-bottom:8px; }
+  .room-code-val { font-family:'Cormorant Garamond',serif; font-size:48px; font-weight:300; letter-spacing:12px; color:var(--gold2); }
+  .wait-text { color:var(--text2); font-size:13px; letter-spacing:1px; }
+  .pulse-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--gold); animation:pulse 1.5s infinite; margin-right:8px; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(0.7)} }
+
+  /* ===== MAIN GAME ===== */
+  #gameScreen { padding:0; justify-content:flex-start; overflow:hidden; }
+
+  /* Header */
+  .game-header {
+    width:100%; display:flex; align-items:center; justify-content:space-between;
+    padding:12px 16px; background:rgba(0,0,0,0.5);
+    border-bottom:1px solid rgba(232,160,32,0.15); z-index:20; flex-shrink:0;
+    backdrop-filter:blur(10px);
+  }
+  .players-info { display:flex; align-items:center; gap:8px; }
+  .player-badge {
+    padding:4px 10px; border-radius:20px; font-size:11px; font-weight:500;
+    background:rgba(232,160,32,0.12); border:1px solid rgba(232,160,32,0.25); color:var(--gold);
+  }
+  .player-badge.other { background:rgba(224,90,16,0.12); border-color:rgba(224,90,16,0.25); color:#e05a10; }
+  .vs-dot { color:var(--text2); font-size:10px; }
+  .header-title { font-family:'Cormorant Garamond',serif; font-size:18px; letter-spacing:3px; color:var(--gold); }
+
+  /* Tabs */
+  .tabs-wrap { width:100%; overflow-x:auto; flex-shrink:0; scrollbar-width:none; }
+  .tabs-wrap::-webkit-scrollbar { display:none; }
+  .tabs { display:flex; padding:8px 12px; gap:8px; width:max-content; }
+  .tab {
+    padding:7px 14px; border-radius:20px; font-size:11px; font-weight:500; letter-spacing:1px;
+    text-transform:uppercase; cursor:pointer; transition:all .25s; white-space:nowrap;
+    background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text2);
+  }
+  .tab.active { background:linear-gradient(135deg,#e8a020,#e05a10); border-color:transparent; color:#fff; }
+
+  /* Question area */
+  .question-area {
+    flex:0 0 auto; padding:16px; display:flex; flex-direction:column; gap:12px;
+    border-bottom:1px solid rgba(232,160,32,0.1);
+  }
+  .current-q-card {
+    background:rgba(232,160,32,0.06); border:1px solid rgba(232,160,32,0.2);
+    border-radius:8px; padding:16px; position:relative; overflow:hidden;
+  }
+  .current-q-card::before {
+    content:''; position:absolute; left:0; top:0; bottom:0; width:3px;
+    background:linear-gradient(180deg,#f5c842,#e05a10);
+  }
+  .q-label { font-size:9px; letter-spacing:3px; text-transform:uppercase; color:var(--text2); margin-bottom:8px; }
+  .q-text { font-family:'Cormorant Garamond',serif; font-size:20px; font-weight:400; line-height:1.5; color:var(--text); }
+  .q-actions { display:flex; gap:8px; }
+  .btn-sm {
+    padding:8px 16px; border:none; border-radius:4px; cursor:pointer;
+    font-family:'Montserrat',sans-serif; font-size:11px; font-weight:600;
+    letter-spacing:1.5px; text-transform:uppercase; transition:all .2s;
+  }
+  .btn-next { background:linear-gradient(135deg,#e8a020,#e05a10); color:#fff; flex:1; }
+  .btn-next:hover { filter:brightness(1.1); }
+
+  /* Chat */
+  .chat-wrap { flex:1; display:flex; flex-direction:column; overflow:hidden; min-height:0; }
+  .pinned-q {
+    padding:8px 16px; background:rgba(232,160,32,0.08);
+    border-bottom:1px solid rgba(232,160,32,0.12);
+    display:flex; align-items:center; gap:8px; flex-shrink:0;
+  }
+  .pinned-icon { font-size:12px; }
+  .pinned-text { font-size:11px; color:var(--gold); font-style:italic; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .messages { flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:8px; scrollbar-width:thin; scrollbar-color:rgba(232,160,32,0.2) transparent; }
+  .msg-row { display:flex; flex-direction:column; max-width:80%; }
+  .msg-row.me { align-self:flex-end; align-items:flex-end; }
+  .msg-row.other { align-self:flex-start; align-items:flex-start; }
+  .msg-name { font-size:10px; color:var(--text2); margin-bottom:3px; letter-spacing:1px; }
+  .msg-bubble {
+    padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.5;
+    word-break:break-word; max-width:100%;
+  }
+  .msg-row.me .msg-bubble { background:var(--chat-me); border:1px solid rgba(224,90,16,0.3); border-bottom-right-radius:3px; }
+  .msg-row.other .msg-bubble { background:var(--chat-other); border:1px solid rgba(255,255,255,0.08); border-bottom-left-radius:3px; }
+  .msg-time { font-size:9px; color:var(--text2); margin-top:3px; }
+
+  /* Chat input */
+  .chat-input-wrap {
+    padding:10px 12px; background:rgba(0,0,0,0.4); border-top:1px solid rgba(232,160,32,0.12);
+    display:flex; gap:8px; align-items:flex-end; flex-shrink:0;
+  }
+  .emoji-btn { background:none; border:none; font-size:22px; cursor:pointer; padding:6px 2px; flex-shrink:0; line-height:1; }
+  .chat-inp {
+    flex:1; background:rgba(255,255,255,0.06); border:1px solid rgba(232,160,32,0.2);
+    border-radius:20px; padding:10px 16px; color:var(--text);
+    font-family:'Montserrat',sans-serif; font-size:14px; outline:none;
+    resize:none; max-height:80px; min-height:40px; line-height:1.4;
+    scrollbar-width:none;
+  }
+  .chat-inp::-webkit-scrollbar { display:none; }
+  .chat-inp::placeholder { color:var(--text2); }
+  .send-btn {
+    width:40px; height:40px; border-radius:50%; border:none; cursor:pointer; flex-shrink:0;
+    background:linear-gradient(135deg,#e8a020,#e05a10); display:flex; align-items:center; justify-content:center;
+    transition:all .2s;
+  }
+  .send-btn:hover { filter:brightness(1.15); transform:scale(1.05); }
+  .send-btn svg { width:18px; height:18px; fill:white; }
+
+  /* Emoji picker */
+  .emoji-picker {
+    position:fixed; bottom:70px; left:12px; right:12px; z-index:100;
+    background:#1a1a24; border:1px solid rgba(232,160,32,0.2); border-radius:12px;
+    padding:12px; display:none; flex-wrap:wrap; gap:6px; max-height:200px; overflow-y:auto;
+  }
+  .emoji-picker.open { display:flex; }
+  .ep-emoji { font-size:24px; cursor:pointer; padding:4px; border-radius:6px; transition:background .15s; }
+  .ep-emoji:hover { background:rgba(232,160,32,0.15); }
+
+  /* Player side + score */
+  .player-side { display:flex; flex-direction:column; align-items:center; gap:3px; }
+  .player-score {
+    font-size:18px; font-weight:600; color:var(--gold2);
+    font-family:'Cormorant Garamond',serif; line-height:1;
+    transition:transform .3s;
+  }
+  .player-score.other-score { color:#e05a10; }
+  .player-score.bump { transform:scale(1.4); }
+
+  /* Turn indicator */
+  .turn-indicator {
+    font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text2);
+    white-space:nowrap; text-align:right; max-width:90px;
+    transition:color .3s;
+  }
+  .turn-indicator.my-turn { color:var(--gold2); font-weight:600; }
+
+  /* Active player highlight */
+  .player-side.active-turn .player-badge { box-shadow:0 0 0 2px var(--gold); }
+  .player-side.active-turn.other-side .player-badge { box-shadow:0 0 0 2px #e05a10; }
+
+  /* Done button */
+  .btn-done {
+    background:rgba(46,204,113,0.15); border:1px solid rgba(46,204,113,0.4);
+    color:#2ecc71; border-radius:4px; padding:8px 14px;
+    font-family:'Montserrat',sans-serif; font-size:11px; font-weight:600;
+    letter-spacing:1.5px; text-transform:uppercase; cursor:pointer; transition:all .2s;
+  }
+  .btn-done:hover { background:rgba(46,204,113,0.25); }
+
+  /* Questions list overlay */
+  .q-list-overlay {
+    position:fixed; inset:0; z-index:50; background:rgba(0,0,0,0.85);
+    backdrop-filter:blur(6px); display:flex; flex-direction:column;
+    transition:opacity .3s; opacity:1;
+  }
+  .q-list-overlay.hidden { opacity:0; pointer-events:none; }
+  .q-list-header {
+    padding:16px 20px; border-bottom:1px solid rgba(232,160,32,0.15);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .q-list-title { font-family:'Cormorant Garamond',serif; font-size:22px; color:var(--gold); }
+  .close-btn { background:none; border:none; color:var(--text2); font-size:24px; cursor:pointer; }
+  .q-list { flex:1; overflow-y:auto; padding:12px 16px; display:flex; flex-direction:column; gap:10px; }
+  .q-item {
+    padding:14px 16px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+    border-radius:8px; cursor:pointer; transition:all .2s;
+    font-family:'Cormorant Garamond',serif; font-size:17px; line-height:1.4;
+  }
+  .q-item:hover, .q-item.selected { background:rgba(232,160,32,0.08); border-color:rgba(232,160,32,0.3); color:var(--gold2); }
+
+  /* System message */
+  .sys-msg { text-align:center; font-size:11px; color:var(--text2); letter-spacing:1px; font-style:italic; padding:4px 0; }
+
+  /* Loading */
+  .loading { display:flex; align-items:center; justify-content:center; gap:6px; color:var(--text2); font-size:13px; }
+  .spin { width:16px; height:16px; border:2px solid rgba(232,160,32,0.3); border-top-color:var(--gold); border-radius:50%; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* Scroll to bottom btn */
+  .scroll-btn {
+    position:absolute; bottom:70px; right:16px; width:36px; height:36px;
+    border-radius:50%; background:rgba(232,160,32,0.8); border:none; cursor:pointer;
+    display:none; align-items:center; justify-content:center; z-index:30;
+    font-size:16px; color:white;
+  }
+  .scroll-btn.show { display:flex; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="screen" id="loginScreen">
+  <div class="logo">LOLWO</div>
+  <div class="logo-sub">Правда или Действие</div>
+  <div class="divider"></div>
+  <div class="input-wrap">
+    <input class="inp" id="nameInp" placeholder="Твоё имя" maxlength="20" autocomplete="off">
+  </div>
+  <div style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;">
+    <button class="btn btn-gold" onclick="createRoom()">Создать комнату</button>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="flex:1;height:1px;background:rgba(255,255,255,0.08)"></div>
+      <span class="or-text">или</span>
+      <div style="flex:1;height:1px;background:rgba(255,255,255,0.08)"></div>
+    </div>
+    <div class="room-row">
+      <input class="inp" id="codeInp" placeholder="Код комнаты" maxlength="6" style="text-transform:uppercase;letter-spacing:3px;" autocomplete="off">
+      <button class="btn btn-outline" onclick="joinRoom()">Войти</button>
+    </div>
+  </div>
+  <div class="error-msg" id="errMsg"></div>
+</div>
+
+<!-- WAITING -->
+<div class="screen hidden" id="waitScreen">
+  <div class="room-code-box">
+    <div class="room-code-label">Код комнаты</div>
+    <div class="room-code-val" id="waitCode">—</div>
+  </div>
+  <div class="wait-text"><span class="pulse-dot"></span>Ожидаем второго игрока...</div>
+  <div style="color:var(--text2);font-size:12px;text-align:center;max-width:260px;">Отправь этот код другому игроку — он введёт его при входе</div>
+</div>
+
+<!-- GAME -->
+<div class="screen hidden" id="gameScreen">
+  <div class="game-header">
+    <div class="players-info">
+      <div class="player-side" id="mySide">
+        <div class="player-badge" id="myBadge">Я</div>
+        <div class="player-score" id="myScore">0</div>
+      </div>
+      <span class="vs-dot">✦</span>
+      <div class="player-side" id="otherSide">
+        <div class="player-badge other" id="otherBadge">...</div>
+        <div class="player-score other-score" id="otherScore">0</div>
+      </div>
+    </div>
+    <div class="header-title">LOLWO</div>
+    <div class="turn-indicator" id="turnIndicator">Загрузка...</div>
+  </div>
+
+  <div class="tabs-wrap">
+    <div class="tabs" id="tabsRow"></div>
+  </div>
+
+  <div class="question-area">
+    <div class="current-q-card">
+      <div class="q-label">Текущий вопрос</div>
+      <div class="q-text" id="currentQText">Выбери тему и вопрос...</div>
+    </div>
+    <div class="q-actions" id="qActions">
+      <button class="btn-sm btn-next" id="btnChoose" onclick="showQList()">📋 Выбрать вопрос</button>
+      <button class="btn-sm btn-next" id="btnRandom" style="flex:0 0 auto;background:rgba(255,255,255,0.08);color:var(--text2);" onclick="randomQ()">🎲 Случайный</button>
+      <button class="btn-sm btn-done" id="btnDone" onclick="markDone()" style="display:none;flex:0 0 auto;">✅ Выполнено</button>
+    </div>
+  </div>
+
+  <div class="chat-wrap">
+    <div class="pinned-q" id="pinnedQ" style="display:none">
+      <span class="pinned-icon">📌</span>
+      <span class="pinned-text" id="pinnedText"></span>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="emoji-picker" id="emojiPicker"></div>
+    <div class="chat-input-wrap">
+      <button class="emoji-btn" onclick="toggleEmoji()">😊</button>
+      <textarea class="chat-inp" id="chatInp" placeholder="Написать..." rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" onclick="sendMsg()">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Q LIST OVERLAY -->
+<div class="q-list-overlay hidden" id="qListOverlay">
+  <div class="q-list-header">
+    <div class="q-list-title" id="qListTitle">Вопросы</div>
+    <button class="close-btn" onclick="hideQList()">✕</button>
+  </div>
+  <div class="q-list" id="qList"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, push, onValue, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCCV2g-kfYQvy7LFnKjTvO46zj-VyNismE",
+  authDomain: "lolwo-30a25.firebaseapp.com",
+  projectId: "lolwo-30a25",
+  storageBucket: "lolwo-30a25.firebasestorage.app",
+  messagingSenderId: "5270158503",
+  appId: "1:5270158503:web:d1c7933a1fd14edc9eaf82",
+  databaseURL: "https://lolwo-30a25-default-rtdb.europe-west1.firebasedatabase.app"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ===== DATA =====
+const TOPICS = [
+  {
+    id: 'romantic', label: '💫 Романтика',
+    questions: [
+      'Что тебя первым делом привлекло в другом человеке?',
+      'Опиши идеальный вечер вдвоём — в деталях.',
+      'Какой момент с другим человеком ты хотел бы пережить снова?',
+      'Что для тебя важнее в паре — страсть или спокойствие?',
+      'Ты веришь в любовь с первого взгляда?',
+      'Какой жест другого человека тронул тебя больше всего?',
+      'Что ты никогда не сделаешь ради любви?',
+      'Опиши человека своей мечты одним предложением.',
+      'Ты ревнивый человек? Признайся честно.',
+      'Что для тебя значит «быть вместе»?',
+    ]
+  },
+  {
+    id: 'spicy', label: '🔥 Горячее',
+    questions: [
+      'Что тебя точно заводит, но ты стесняешься в этом признаться?',
+      'Какой комплимент тебе было бы особенно приятно услышать?',
+      'О чём ты думаешь перед сном чаще всего?',
+      'Что для тебя важнее — поцелуй или объятия?',
+      'Расскажи о своей самой смелой фантазии — хоть намёком.',
+      'Что тебя привлекает в людях физически в первую очередь?',
+      'Ты когда-нибудь влюблялся мгновенно? Расскажи.',
+      'Чего тебе сейчас больше всего хочется от другого человека?',
+      'Что должно произойти, чтобы ты потерял голову?',
+      'Опиши идеальное утро с кем-то близким.',
+    ]
+  },
+  {
+    id: 'friendly', label: '😄 Дружеское',
+    questions: [
+      'Что тебя бесит в людях больше всего?',
+      'Твой самый неловкий момент в жизни — поделись!',
+      'Если бы ты мог взять с собой только три вещи — что бы взял?',
+      'Что ты делал в детстве, за что сейчас стыдно?',
+      'Твоя самая нелепая привычка?',
+      'Какую суперспособность ты бы выбрал и почему?',
+      'Что бы ты сделал, если бы у тебя было 48 часов и никаких обязанностей?',
+      'Твоя самая странная фобия?',
+      'Если бы твоя жизнь была сериалом — в каком жанре?',
+      'Что ты никому не говоришь, но очень хотел бы?',
+    ]
+  },
+  {
+    id: 'serious', label: '💎 Серьёзное',
+    questions: [
+      'Что ты хочешь успеть сделать в этой жизни?',
+      'О чём ты больше всего сожалеешь?',
+      'Что ты ни за что не простишь человеку?',
+      'Когда ты последний раз плакал? Из-за чего?',
+      'Что для тебя значит настоящая дружба?',
+      'Если бы ты мог изменить одно решение в прошлом — что бы это было?',
+      'Чего ты боишься сильнее всего?',
+      'Что делает тебя по-настоящему счастливым?',
+      'В какой момент жизни ты чувствовал себя самым одиноким?',
+      'Если бы ты знал, что завтра конец — что бы сделал сегодня?',
+    ]
+  },
+  {
+    id: 'funny', label: '😂 Смешное',
+    questions: [
+      'Расскажи о своём самом позорном падении или провале на людях.',
+      'Что ты делаешь, когда уверен, что никто не видит?',
+      'Придумай оправдание опозданию на 3 часа — самое абсурдное.',
+      'Твой самый бесполезный талант?',
+      'Что тебя заставляет смеяться даже в самый плохой день?',
+      'Опиши себя тремя словами — но честно.',
+      'Какую глупость ты делал ради экономии денег?',
+      'Если бы животные умели говорить — кто сказал бы тебе что-то неприятное?',
+      'Твоя самая странная еда, которую ты ел?',
+      'Придумай новое название для своей профессии — абсурдное.',
+    ]
+  },
+  {
+    id: 'philosophy', label: '🌌 Философия',
+    questions: [
+      'Если бы ты мог узнать дату своей смерти — узнал бы?',
+      'Что важнее — правда или доброта, если они противоречат друг другу?',
+      'Ты веришь в судьбу или в случайность?',
+      'Что значит прожить жизнь правильно?',
+      'Если бы у тебя была возможность прожить жизнь заново — ты бы согласился?',
+      'Что первично — поступки или намерения?',
+      'Есть ли смысл в страдании?',
+      'Что такое счастье для тебя — состояние или момент?',
+      'Ты изменился за последние 5 лет? Как?',
+      'Что останется после тебя?',
+    ]
+  },
+  {
+    id: 'rhetorical', label: '🪞 Риторика',
+    questions: [
+      'Если бы все вокруг видели твои мысли — что бы изменилось?',
+      'Можно ли быть по-настоящему свободным?',
+      'Что важнее — быть правым или быть счастливым?',
+      'Ты тот человек, которым хотел стать в детстве?',
+      'Если бы деньги не имели значения — чем бы ты занимался?',
+      'Что бы ты сказал себе 10 лет назад?',
+      'Ты любишь себя по-настоящему?',
+      'Если бы твои поступки отражали твои слова — что бы ты увидел?',
+      'Что ты ищешь в других людях, чего нет в тебе самом?',
+      'Ты живёшь или просто существуешь?',
+    ]
+  }
+];
+
+const EMOJIS = ['😂','❤️','🔥','😍','🥰','😘','💋','😈','🥳','😭','😅','🤣','💀','✨','💫','🌹','🦋','💎','🙈','😏','🤭','😉','👀','🫦','💌','🥺','😤','🤔','🫡','💯','🎯','🍾','🥂','💃','🕺','🎭','🌙','⭐','🌊','🦊'];
+
+// ===== STATE =====
+let myName = '';
+let myId = '';
+let roomCode = '';
+let currentTab = 0;
+let currentQ = '';
+let isListening = false;
+let messagesRef = null;
+let roomRef = null;
+let iAmPlayer1 = false;
+let activePlayer = 'player1'; // 'player1' or 'player2'
+let myScore = 0;
+let otherScore = 0;
+
+// ===== UTILS =====
+function genId() { return Math.random().toString(36).substr(2,9); }
+function genCode() { return Math.random().toString(36).substr(2,6).toUpperCase(); }
+function show(id) { document.getElementById(id).classList.remove('hidden'); }
+function hide(id) { document.getElementById(id).classList.add('hidden'); }
+function setErr(msg) { document.getElementById('errMsg').textContent = msg; }
+
+// ===== EXPOSE GLOBALS =====
+window.createRoom = createRoom;
+window.joinRoom = joinRoom;
+window.showQList = showQList;
+window.hideQList = hideQList;
+window.randomQ = randomQ;
+window.sendMsg = sendMsg;
+window.handleKey = handleKey;
+window.autoResize = autoResize;
+window.toggleEmoji = toggleEmoji;
+window.markDone = markDone;
+
+// ===== LOGIN =====
+async function createRoom() {
+  const name = document.getElementById('nameInp').value.trim();
+  if (!name) { setErr('Введи своё имя'); return; }
+  myName = name; myId = genId(); roomCode = genCode();
+  iAmPlayer1 = true;
+  const rRef = ref(db, 'rooms/' + roomCode);
+  await set(rRef, {
+    player1: { id: myId, name: myName },
+    player2: null,
+    currentQ: '',
+    activePlayer: 'player1',
+    score: { player1: 0, player2: 0 },
+    createdAt: serverTimestamp()
+  });
+  show('waitScreen'); hide('loginScreen');
+  document.getElementById('waitCode').textContent = roomCode;
+  waitForPlayer2(rRef);
+}
+
+async function joinRoom() {
+  const name = document.getElementById('nameInp').value.trim();
+  const code = document.getElementById('codeInp').value.trim().toUpperCase();
+  if (!name) { setErr('Введи своё имя'); return; }
+  if (!code) { setErr('Введи код комнаты'); return; }
+  const rRef = ref(db, 'rooms/' + code);
+  const snap = await get(rRef);
+  if (!snap.exists()) { setErr('Комната не найдена'); return; }
+  const data = snap.val();
+  if (data.player2) { setErr('Комната уже занята'); return; }
+  myName = name; myId = genId(); roomCode = code;
+  iAmPlayer1 = false;
+  await update(rRef, { player2: { id: myId, name: myName } });
+  startGame(data.player1.name, myName, rRef);
+}
+
+function waitForPlayer2(rRef) {
+  onValue(rRef, (snap) => {
+    if (!snap.exists()) return;
+    const d = snap.val();
+    if (d.player2) {
+      startGame(myName, d.player2.name, rRef);
+    }
+  });
+}
+
+// ===== GAME =====
+function startGame(p1name, p2name, rRef) {
+  roomRef = rRef;
+  hide('loginScreen'); hide('waitScreen'); show('gameScreen');
+
+  const myBadge = document.getElementById('myBadge');
+  const otherBadge = document.getElementById('otherBadge');
+  myBadge.textContent = myName;
+  otherBadge.textContent = iAmPlayer1 ? p2name : p1name;
+
+  buildTabs();
+  setupMessaging();
+  listenRoom();
+}
+
+function buildTabs() {
+  const row = document.getElementById('tabsRow');
+  row.innerHTML = '';
+  TOPICS.forEach((t, i) => {
+    const div = document.createElement('div');
+    div.className = 'tab' + (i === 0 ? ' active' : '');
+    div.textContent = t.label;
+    div.onclick = () => selectTab(i);
+    row.appendChild(div);
+  });
+}
+
+function selectTab(i) {
+  currentTab = i;
+  document.querySelectorAll('.tab').forEach((t,idx) => t.classList.toggle('active', idx===i));
+}
+
+function showQList() {
+  const topic = TOPICS[currentTab];
+  document.getElementById('qListTitle').textContent = topic.label;
+  const list = document.getElementById('qList');
+  list.innerHTML = '';
+  topic.questions.forEach(q => {
+    const div = document.createElement('div');
+    div.className = 'q-item' + (q === currentQ ? ' selected' : '');
+    div.textContent = q;
+    div.onclick = () => pickQ(q);
+    list.appendChild(div);
+  });
+  document.getElementById('qListOverlay').classList.remove('hidden');
+}
+
+function hideQList() {
+  document.getElementById('qListOverlay').classList.add('hidden');
+}
+
+async function pickQ(q) {
+  hideQList();
+  await update(ref(db, 'rooms/' + roomCode), { currentQ: q });
+  const msgRef = ref(db, 'rooms/' + roomCode + '/messages');
+  await push(msgRef, {
+    type: 'system',
+    text: myName + ' выбрал(а) вопрос: ' + q,
+    ts: serverTimestamp()
+  });
+}
+
+async function randomQ() {
+  const topic = TOPICS[currentTab];
+  const q = topic.questions[Math.floor(Math.random() * topic.questions.length)];
+  await update(ref(db, 'rooms/' + roomCode), { currentQ: q });
+  const msgRef = ref(db, 'rooms/' + roomCode + '/messages');
+  await push(msgRef, {
+    type: 'system',
+    text: myName + ' выбрал(а) случайный вопрос: ' + q,
+    ts: serverTimestamp()
+  });
+}
+
+async function markDone() {
+  // Switch active player
+  const nextActive = activePlayer === 'player1' ? 'player2' : 'player1';
+  // Increment score for the player who answered (the non-active = the one who WAS asked)
+  // Логика: активный игрок ЗАДАЁТ вопрос, другой ОТВЕЧАЕТ. Очко даётся отвечавшему.
+  const scoreKey = activePlayer === 'player1' ? 'score/player2' : 'score/player1';
+  const snapScore = await get(ref(db, 'rooms/' + roomCode + '/score'));
+  const scores = snapScore.val() || { player1: 0, player2: 0 };
+  const newScore = (activePlayer === 'player1'
+    ? { player1: scores.player1, player2: (scores.player2 || 0) + 1 }
+    : { player1: (scores.player1 || 0) + 1, player2: scores.player2 });
+
+  await update(ref(db, 'rooms/' + roomCode), {
+    activePlayer: nextActive,
+    currentQ: '',
+    score: newScore
+  });
+
+  const msgRef = ref(db, 'rooms/' + roomCode + '/messages');
+  const doneName = activePlayer === 'player1'
+    ? (iAmPlayer1 ? document.getElementById('otherBadge').textContent : myName)
+    : (iAmPlayer1 ? myName : document.getElementById('otherBadge').textContent);
+  await push(msgRef, {
+    type: 'system',
+    text: '✅ Задание выполнено! Ход переходит.',
+    ts: serverTimestamp()
+  });
+}
+
+function setCurrentQ(q) {
+  currentQ = q;
+  document.getElementById('currentQText').textContent = q || 'Выбери тему и вопрос...';
+  const pinned = document.getElementById('pinnedQ');
+  const pinnedText = document.getElementById('pinnedText');
+  if (q) { pinned.style.display = 'flex'; pinnedText.textContent = q; }
+  else { pinned.style.display = 'none'; }
+}
+
+function isMyTurn() {
+  return (iAmPlayer1 && activePlayer === 'player1') || (!iAmPlayer1 && activePlayer === 'player2');
+}
+
+function updateTurnUI(active, scores) {
+  activePlayer = active || 'player1';
+  const myTurn = isMyTurn();
+  const turnEl = document.getElementById('turnIndicator');
+  const mySide = document.getElementById('mySide');
+  const otherSide = document.getElementById('otherSide');
+
+  turnEl.textContent = myTurn ? '← Твой ход' : 'Ход соперника';
+  turnEl.className = 'turn-indicator' + (myTurn ? ' my-turn' : '');
+
+  mySide.className = 'player-side' + (myTurn ? ' active-turn' : '');
+  otherSide.className = 'player-side' + (!myTurn ? ' active-turn other-side' : '');
+
+  // Score display
+  if (scores) {
+    const myScoreVal = iAmPlayer1 ? (scores.player1 || 0) : (scores.player2 || 0);
+    const otherScoreVal = iAmPlayer1 ? (scores.player2 || 0) : (scores.player1 || 0);
+    const myScoreEl = document.getElementById('myScore');
+    const otherScoreEl = document.getElementById('otherScore');
+
+    if (myScoreEl.textContent !== String(myScoreVal)) {
+      myScoreEl.textContent = myScoreVal;
+      myScoreEl.classList.add('bump');
+      setTimeout(() => myScoreEl.classList.remove('bump'), 350);
+    }
+    if (otherScoreEl.textContent !== String(otherScoreVal)) {
+      otherScoreEl.textContent = otherScoreVal;
+      otherScoreEl.classList.add('bump');
+      setTimeout(() => otherScoreEl.classList.remove('bump'), 350);
+    }
+  }
+
+  // Show/hide action buttons
+  const btnChoose = document.getElementById('btnChoose');
+  const btnRandom = document.getElementById('btnRandom');
+  const btnDone = document.getElementById('btnDone');
+
+  if (myTurn) {
+    btnChoose.style.display = '';
+    btnRandom.style.display = '';
+    // Show done button only if there's a current question
+    btnDone.style.display = currentQ ? '' : 'none';
+  } else {
+    btnChoose.style.display = 'none';
+    btnRandom.style.display = 'none';
+    btnDone.style.display = 'none';
+  }
+}
+
+function listenRoom() {
+  onValue(ref(db, 'rooms/' + roomCode), (snap) => {
+    if (!snap.exists()) return;
+    const d = snap.val();
+    if (d.currentQ !== undefined) setCurrentQ(d.currentQ);
+    updateTurnUI(d.activePlayer, d.score);
+    // Re-evaluate done button visibility after Q update
+    const btnDone = document.getElementById('btnDone');
+    if (isMyTurn() && d.currentQ) btnDone.style.display = '';
+    else btnDone.style.display = 'none';
+  });
+}
+
+// ===== CHAT =====
+function setupMessaging() {
+  messagesRef = ref(db, 'rooms/' + roomCode + '/messages');
+  onValue(messagesRef, (snap) => {
+    const msgs = document.getElementById('messages');
+    msgs.innerHTML = '';
+    if (!snap.exists()) return;
+    const data = snap.val();
+    const keys = Object.keys(data).sort();
+    keys.forEach(k => {
+      const m = data[k];
+      if (m.type === 'system') {
+        const div = document.createElement('div');
+        div.className = 'sys-msg';
+        div.textContent = m.text;
+        msgs.appendChild(div);
+      } else {
+        const isMe = m.sender === myName;
+        const row = document.createElement('div');
+        row.className = 'msg-row ' + (isMe ? 'me' : 'other');
+        const name = document.createElement('div');
+        name.className = 'msg-name';
+        name.textContent = m.sender;
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble';
+        bubble.textContent = m.text;
+        const time = document.createElement('div');
+        time.className = 'msg-time';
+        const d = m.ts ? new Date(m.ts) : new Date();
+        time.textContent = d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+        row.appendChild(name); row.appendChild(bubble); row.appendChild(time);
+        msgs.appendChild(row);
+      }
+    });
+    msgs.scrollTop = msgs.scrollHeight;
+  });
+}
+
+async function sendMsg() {
+  const inp = document.getElementById('chatInp');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = ''; autoResize(inp);
+  const msgRef = ref(db, 'rooms/' + roomCode + '/messages');
+  await push(msgRef, {
+    sender: myName,
+    text: text,
+    ts: Date.now(),
+    type: 'chat'
+  });
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMsg();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 80) + 'px';
+}
+
+// ===== EMOJI =====
+function buildEmojiPicker() {
+  const picker = document.getElementById('emojiPicker');
+  if (picker.children.length > 0) return;
+  EMOJIS.forEach(e => {
+    const span = document.createElement('span');
+    span.className = 'ep-emoji';
+    span.textContent = e;
+    span.onclick = () => { insertEmoji(e); };
+    picker.appendChild(span);
+  });
+}
+
+function toggleEmoji() {
+  buildEmojiPicker();
+  document.getElementById('emojiPicker').classList.toggle('open');
+}
+
+function insertEmoji(e) {
+  const inp = document.getElementById('chatInp');
+  const start = inp.selectionStart;
+  const end = inp.selectionEnd;
+  inp.value = inp.value.substring(0,start) + e + inp.value.substring(end);
+  inp.selectionStart = inp.selectionEnd = start + e.length;
+  inp.focus();
+  document.getElementById('emojiPicker').classList.remove('open');
+}
+
+// close emoji on outside click
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.emoji-btn') && !e.target.closest('.emoji-picker')) {
+    document.getElementById('emojiPicker').classList.remove('open');
+  }
+});
+
+// ===== ENTER on inputs =====
+document.getElementById('nameInp').addEventListener('keydown', e => { if(e.key==='Enter') createRoom(); });
+document.getElementById('codeInp').addEventListener('keydown', e => { if(e.key==='Enter') joinRoom(); });
+</script>
+</body>
+</html>
